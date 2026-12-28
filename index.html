@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>팩트체킹 | AI 답변 출처 확인 서비스</title>
+<meta name="description" content="AI가 알려준 논문, 책, 통계, 뉴스 출처를 실제 자료와 맞춰 보는 출처 확인 서비스">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--ink:#1e2124;--sub:#464c53;--mute:#6d7882;--line:#cdd1d5;--line2:#e6e8ea;--bg:#f4f5f6;--white:#fff;--pri:#0b50d0;--pri-d:#083891;--pri-l:#eef2fe;--ok:#228738;--ok-l:#eaf6ec;--err:#de3412;--err-l:#fdefec;--warn:#9e6a00;--warn-l:#fff3db}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+a{color:var(--pri)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 상단 */
+.notice{background:#e6e8ea;font-size:14px;color:var(--sub)}
+.notice .wrap{padding-top:8px;padding-bottom:8px}
+header{background:var(--white);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:12px;padding-top:18px;padding-bottom:18px}
+.logo{width:36px;height:36px;border-radius:6px;background:var(--pri);display:grid;place-items:center;flex:none}
+header h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}
+header h1 small{display:block;font-size:14px;font-weight:400;color:var(--mute);letter-spacing:0}
+
+/* 단계 표시 */
+.steps{display:flex;gap:0;margin:28px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:8px;background:var(--white);overflow:hidden}
+.steps li{flex:1;padding:12px 14px;font-size:15px;color:var(--mute);border-left:1px solid var(--line2);display:flex;gap:8px;align-items:center}
+.steps li:first-child{border-left:0}
+.steps li b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);font-size:13px;flex:none}
+.steps li.on{color:var(--pri);font-weight:600;background:var(--pri-l)}
+.steps li.on b{background:var(--pri);border-color:var(--pri);color:#fff}
+@media(max-width:560px){.steps li span{display:none}.steps li{justify-content:center}}
+
+/* 카드 */
+.box{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:24px;margin:20px 0}
+.box h2{margin:0 0 6px;font-size:21px;font-weight:700}
+.desc{margin:0 0 16px;color:var(--sub);font-size:16px}
+label.lb{display:block;font-weight:600;margin-bottom:8px}
+textarea{width:100%;min-height:200px;padding:14px 16px;border:1px solid var(--line);border-radius:6px;background:var(--white);font-size:16px;line-height:1.7;resize:vertical}
+textarea:focus,input:focus,select:focus{border-color:var(--pri);outline:2px solid var(--pri-l)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{min-height:48px;padding:0 22px;border-radius:6px;border:1px solid var(--pri);background:var(--pri);color:#fff;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--pri-d)}
+.btn.sec{background:var(--white);color:var(--pri)}
+.btn.sec:hover{background:var(--pri-l)}
+.btn.gray{background:var(--white);color:var(--sub);border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.msg{margin-top:12px;font-size:15px;color:var(--sub)}
+
+/* 항목 */
+.item{border:1px solid var(--line);border-radius:8px;margin-top:14px;overflow:hidden}
+.ihead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:#f8f9fa;border-bottom:1px solid var(--line2)}
+.type{font-size:14px;font-weight:600;padding:2px 10px;border-radius:4px;background:var(--white);border:1px solid var(--line)}
+.badge{font-size:14px;font-weight:600;padding:2px 10px;border-radius:4px}
+.b-ok{background:var(--ok-l);color:var(--ok)}
+.b-no{background:var(--err-l);color:var(--err)}
+.b-diff{background:var(--warn-l);color:var(--warn)}
+.b-wait{background:var(--line2);color:var(--sub)}
+.ihead .del{margin-left:auto;background:none;border:0;color:var(--mute);font-size:14px;cursor:pointer;min-height:36px;text-decoration:underline}
+.ibody{padding:14px 16px 16px}
+.claim{margin:0 0 10px}
+.flags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.flag{font-size:14px;color:var(--err);border:1px solid #f5c6bb;background:var(--err-l);padding:1px 8px;border-radius:4px}
+.auto{font-size:15px;border-left:3px solid var(--line);padding:6px 0 6px 12px;margin:10px 0;color:var(--sub)}
+.auto.ok{border-color:var(--ok)}
+.auto.no{border-color:var(--err)}
+.auto.diff{border-color:var(--warn)}
+.auto b{color:var(--ink)}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.links a{font-size:15px;text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:8px 12px;color:var(--ink);background:var(--white)}
+.links a:hover{border-color:var(--pri);color:var(--pri)}
+fieldset{border:0;margin:12px 0 0;padding:12px 0 0;border-top:1px dashed var(--line)}
+legend{font-size:15px;font-weight:600;padding:0}
+.radios{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.radios label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;font-size:15px;min-height:44px}
+.radios input{width:18px;height:18px;margin:0;accent-color:var(--pri)}
+.radios label:has(input:checked){border-color:var(--pri);background:var(--pri-l);color:var(--pri);font-weight:600}
+.fixin{width:100%;margin-top:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;font-size:16px}
+.add{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line2)}
+.add select,.add input{min-height:48px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px;background:var(--white)}
+.add input{flex:1 1 220px}
+.empty{color:var(--mute);margin:8px 0 0}
+
+/* 수정본 */
+.fixed{white-space:pre-wrap;line-height:1.85;border:1px solid var(--line);border-radius:6px;padding:16px 18px;background:#fbfbfc}
+.fixed .m-no{color:var(--err);font-weight:600}
+.fixed .m-fix{background:var(--warn-l);padding:0 2px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--sub);margin:0 0 10px}
+
+.info{background:var(--pri-l);border:1px solid #c7d5fa;border-radius:8px;padding:16px 18px;font-size:15px;color:var(--sub)}
+.info b{color:var(--ink)}
+footer{border-top:1px solid var(--line);background:var(--white);margin-top:40px}
+footer .wrap{padding:24px 20px 36px;font-size:14px;color:var(--mute)}
+footer p{margin:2px 0}
+</style>
+</head>
+<body>
+
+<div class="notice"><div class="wrap">이 누리집은 대전고등학교 2학년 상상실현 프로젝트 ‘팩트체커스’ 모둠이 만든 학생 프로젝트입니다.</div></div>
+
+<header>
+  <div class="wrap">
+    <div class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 10.5l4 4 8-9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h1>팩트체킹<small>AI 답변 출처 확인 서비스</small></h1>
+  </div>
+</header>
+
+<main class="wrap">
+  <ol class="steps" aria-label="진행 단계">
+    <li id="st1" class="on"><b>1</b><span>답변 입력</span></li>
+    <li id="st2"><b>2</b><span>출처 확인</span></li>
+    <li id="st3"><b>3</b><span>수정본 확인</span></li>
+  </ol>
+
+  <section class="box">
+    <h2>1. AI 답변 입력</h2>
+    <p class="desc">챗GPT, 제미나이 등에서 받은 답변을 그대로 붙여넣으세요. 논문·책·통계·뉴스가 나오는 문장을 찾아 드립니다.</p>
+    <label class="lb" for="src">AI 답변</label>
+    <textarea id="src" placeholder="예) 2023년 Kim et al.의 「청소년 수면 시간과 학업 성취」(Journal of Youth Studies) 논문에 따르면, 하루 6시간 미만으로 자는 고등학생은 성적이 평균 15% 낮았다."></textarea>
+    <div class="btns">
+      <button class="btn" id="go">출처 확인 시작</button>
+      <button class="btn gray" id="clear">초기화</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+
+  <section class="box" id="s2" hidden>
+    <h2>2. 출처 확인</h2>
+    <p class="desc">논문은 국제 학술 데이터베이스(Crossref), 책은 Google 도서에서 자동으로 찾아봅니다. 통계와 뉴스는 검색 버튼으로 직접 확인해 주세요. 확인한 뒤 각 항목의 결과를 선택하면 3단계 수정본에 반영됩니다.</p>
+    <div id="list"></div>
+    <form class="add" id="addf">
+      <select id="addt" aria-label="자료 종류"><option value="paper">논문</option><option value="book">책</option><option value="stat">통계</option><option value="news">뉴스</option></select>
+      <input id="addq" placeholder="빠진 출처를 직접 추가 (예: 논문 제목)" aria-label="직접 추가할 출처">
+      <button class="btn sec" type="submit">항목 추가</button>
+    </form>
+  </section>
+
+  <section class="box" id="s3" hidden>
+    <h2>3. 추천 수정본</h2>
+    <p class="desc">2단계에서 선택한 결과를 반영해 고친 답변입니다. 과제에 쓰기 전 한 번 더 읽어 보세요.</p>
+    <div class="legend"><span><b style="color:var(--err)">[확인되지 않은 출처]</b> 찾지 못한 자료</span><span><span style="background:var(--warn-l);padding:0 4px">노란 표시</span> 바로잡은 내용</span></div>
+    <div class="fixed" id="fixed"></div>
+    <div class="btns"><button class="btn" id="copy">수정본 복사</button></div>
+    <p class="msg" id="cmsg" role="status"></p>
+  </section>
+
+  <div class="info">
+    <b>이용 안내</b><br>
+    · 다른 AI에게 다시 물어보는 것은 확인이 아닙니다. 반드시 원래 자료를 직접 확인하세요.<br>
+    · 자동 검색은 해외 학술지와 Google 도서를 중심으로 찾기 때문에, 국내 논문은 ‘찾지 못함’으로 나올 수 있습니다. 이 경우 RISS 버튼으로 확인하세요.<br>
+    · 입력한 답변은 서버에 저장되지 않습니다.
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <p>팩트체킹 · 상상실현 프로젝트 팩트체커스 모둠</p>
+  <p>논문 정보: Crossref · 도서 정보: Google Books</p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const u=encodeURIComponent;
+const Y=new Date().getFullYear();
+const T={paper:'논문',book:'책',stat:'통계',news:'뉴스'};
+let items=[];
+
+/* 문장 분류 */
+const R={
+  doi:/\b10\.\d{4,9}\/[^\s"'<>)\]]+/i,
+  paper:/(et al|논문|학회|학술|저널|journal|proceedings|conference|연구팀|연구에|doi|kci|riss|arxiv|vol\.|학보)/i,
+  book:/(『|』|출판|저서|지음|펴냄|press|책에서|책\s|도서)/i,
+  news:/(기사|일보|신문|뉴스|보도|times|post|bbc|cnn|연합|헤럴드|경향|조선|중앙|한겨레)/i,
+  stat:/\d[\d,.]*\s*(%|퍼센트|명|만\s?명|억|배|건|원|시간|점)/,
+  src:/(조사|통계|발표|따르면|보고서|기관|청|부\b|연구원|연구소|협회|위원회|kosis|oecd|who|유니세프)/i,
+  vague:/(연구에 따르면|전문가들은|한 조사에|여러 연구|많은 연구|알려져 있)/,
+  url:/https?:\/\/\S+/i
+};
+const kind=s=>R.doi.test(s)||R.paper.test(s)?'paper':R.book.test(s)?'book':R.news.test(s)?'news':R.stat.test(s)?'stat':null;
+const titleOf=s=>{const m=s.match(/[「“"『‘']([^」”"』’']{4,})[」”"』’']/);return m?m[1].trim():''};
+const query=s=>(titleOf(s)||s.replace(R.url,'').replace(/^[-*•\d.)\s]+/,'')).trim().slice(0,100);
+const yearsOf=s=>(s.match(/\b(19|20)\d{2}\b/g)||[]).map(Number);
+function flags(s,t){
+  const f=[],ys=yearsOf(s);
+  if(ys.some(y=>y>Y))f.push('미래 연도');
+  if(t==='paper'&&!ys.length)f.push('연도 없음');
+  if((t==='paper'||t==='book')&&!R.doi.test(s)&&!R.url.test(s))f.push('링크·DOI 없음');
+  if(t==='stat'&&!R.src.test(s))f.push('출처 없는 수치');
+  if(R.vague.test(s)&&!titleOf(s))f.push('출처가 모호함');
+  if(/\d+\.\d{2,}\s*%/.test(s))f.push('지나치게 정밀한 수치');
+  return f;
+}
+function links(t,q,doi){
+  const L={
+    paper:[['구글 스칼라','https://scholar.google.com/scholar?q='+u(q)],['RISS','https://www.riss.kr/search/Search.do?query='+u(q)],['구글','https://www.google.com/search?q='+u(q)]],
+    book:[['국립중앙도서관','https://www.nl.go.kr/NL/contents/search.do?kwd='+u(q)],['구글 도서','https://www.google.com/search?tbm=bks&q='+u(q)]],
+    stat:[['KOSIS 검색','https://www.google.com/search?q='+u('site:kosis.kr '+q)],['구글','https://www.google.com/search?q='+u(q)]],
+    news:[['네이버 뉴스','https://search.naver.com/search.naver?where=news&query='+u(q)],['구글 뉴스','https://www.google.com/search?tbm=nws&q='+u(q)]]
+  }[t]||[];
+  return doi?[['DOI 열기','https://doi.org/'+encodeURI(doi)],...L]:L;
+}
+function extract(text){
+  return text.split(/\n+|(?<=[.!?。])\s+/).map(s=>s.trim()).filter(s=>s.length>8).map(s=>{
+    const t=kind(s);if(!t)return null;return mk(t,s);
+  }).filter(Boolean);
+}
+function mk(t,s){const d=s.match(R.doi);return {t,s,q:query(s),doi:d?d[0].replace(/[.,;]$/,''):'',f:flags(s,t),auto:null,res:'',fix:''}}
+
+/* 비슷한 정도 */
+const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(w=>w.length>1);
+function sim(a,b){const A=norm(a),B=new Set(norm(b));if(!A.length)return 0;return A.filter(w=>B.has(w)).length/A.length}
+
+/* 자동 검색 */
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error(r.status);return r.json()}
+async function checkPaper(x){
+  if(x.doi){
+    try{const w=(await getJSON('https://api.crossref.org/works/'+u(x.doi))).message;return paperRes(x,w,1)}
+    catch{return {k:'no',text:'입력된 DOI가 국제 학술 데이터베이스에 등록되어 있지 않습니다. 가짜 DOI일 가능성이 큽니다.'}}
+  }
+  const q=titleOf(x.s)||x.q;
+  const d=await getJSON('https://api.crossref.org/works?rows=5&select=DOI,title,author,issued,container-title&query.bibliographic='+u(q));
+  let best=null,bs=0;for(const w of d.message.items||[]){const s=sim(q,(w.title||[''])[0]);if(s>bs){bs=s;best=w}}
+  if(!best||bs<.6)return {k:'no',text:'국제 학술 데이터베이스에서 같은 제목의 논문을 찾지 못했습니다. 국내 논문이라면 RISS에서 확인하세요.'};
+  return paperRes(x,best,bs);
+}
+function paperRes(x,w,s){
+  const title=(w.title||[''])[0],yr=w.issued?.['date-parts']?.[0]?.[0],au=(w.author||[]).slice(0,3).map(a=>[a.given,a.family].filter(Boolean).join(' ')).join(', ');
+  const jr=(w['container-title']||[''])[0],cy=yearsOf(x.s);
+  const info=`「${title}」${au?' · '+au:''}${yr?' · '+yr:''}${jr?' · '+jr:''}`;
+  const href='https://doi.org/'+encodeURI(w.DOI||'');
+  if(yr&&cy.length&&!cy.includes(yr))return {k:'diff',text:`비슷한 논문을 찾았지만 연도가 다릅니다. 실제 자료: ${info}`,href,fix:info};
+  if(s<.85)return {k:'diff',text:`비슷한 제목의 논문을 찾았습니다. 같은 논문인지 확인하세요. 실제 자료: ${info}`,href,fix:info};
+  return {k:'ok',text:`일치하는 논문을 찾았습니다. ${info}`,href};
+}
+async function checkBook(x){
+  const q=titleOf(x.s)||x.q;
+  const d=await getJSON('https://www.googleapis.com/books/v1/volumes?maxResults=5&q='+u(q));
+  let best=null,bs=0;for(const v of d.items||[]){const s=sim(q,v.volumeInfo?.title);if(s>bs){bs=s;best=v.volumeInfo}}
+  if(!best||bs<.6)return {k:'no',text:'Google 도서에서 같은 제목의 책을 찾지 못했습니다. 국립중앙도서관에서도 확인하세요.'};
+  const info=`『${best.title}』${best.authors?' · '+best.authors.join(', '):''}${best.publishedDate?' · '+best.publishedDate.slice(0,4):''}${best.publisher?' · '+best.publisher:''}`;
+  const href=/^https:\/\//.test(best.infoLink||'')?best.infoLink:'';
+  return bs<.85?{k:'diff',text:`비슷한 제목의 책을 찾았습니다. 같은 책인지 확인하세요. 실제 자료: ${info}`,href,fix:info}:{k:'ok',text:`일치하는 책을 찾았습니다. ${info}`,href};
+}
+async function runAuto(){
+  await Promise.all(items.map(async x=>{
+    if(x.t!=='paper'&&x.t!=='book'){x.auto={k:'manual',text:'통계·뉴스는 자동 확인이 어렵습니다. 아래 검색 버튼으로 원래 자료를 직접 확인하세요.'};return}
+    x.auto={k:'wait',text:'데이터베이스에서 찾는 중…'};draw();
+    try{x.auto=await(x.t==='paper'?checkPaper(x):checkBook(x))}catch{x.auto={k:'err',text:'자동 검색에 실패했습니다. 인터넷 연결을 확인하거나 검색 버튼으로 직접 확인하세요.'}}
+    if(!x.res&&x.auto.k!=='err')x.res=x.auto.k;
+    if(x.auto.fix&&!x.fix)x.fix=x.auto.fix;
+    draw();
+  }));
+}
+
+/* 화면 */
+const BADGE={ok:['b-ok','확인됨'],no:['b-no','찾지 못함'],diff:['b-diff','내용이 다름'],'':['b-wait','확인 전']};
+function draw(){
+  $('#list').innerHTML=items.length?items.map((x,i)=>{
+    const [bc,bt]=BADGE[x.res]||BADGE[''];const a=x.auto;
+    return `<article class="item">
+      <div class="ihead"><span class="type">${T[x.t]}</span><span class="badge ${bc}">${bt}</span><button class="del" data-del="${i}">삭제</button></div>
+      <div class="ibody">
+        <p class="claim">${esc(x.s)}</p>
+        ${x.f.length?`<div class="flags">${x.f.map(f=>`<span class="flag">${esc(f)}</span>`).join('')}</div>`:''}
+        ${a?`<div class="auto ${a.k==='ok'?'ok':a.k==='no'?'no':a.k==='diff'?'diff':''}"><b>자동 검색</b> ${esc(a.text)}${a.href?` <a href="${esc(a.href)}" target="_blank" rel="noopener">자료 보기</a>`:''}</div>`:''}
+        <div class="links">${links(x.t,x.q,x.doi).map(([n,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>
+        <fieldset><legend>직접 확인한 결과</legend>
+          <div class="radios">${[['ok','확인됨'],['no','찾지 못함'],['diff','내용이 다름']].map(([v,l])=>`<label><input type="radio" name="r${i}" value="${v}" data-i="${i}" ${x.res===v?'checked':''}>${l}</label>`).join('')}</div>
+          ${x.res==='diff'?`<input class="fixin" data-fix="${i}" value="${esc(x.fix)}" placeholder="맞는 내용을 적어 주세요" aria-label="바로잡은 내용">`:''}
+        </fieldset>
+      </div></article>`}).join(''):'<p class="empty">출처가 필요한 문장을 찾지 못했습니다. 아래에서 직접 추가할 수 있습니다.</p>';
+  drawFixed();
+}
+function drawFixed(){
+  let out=esc($('#src').value);let touched=false;
+  for(const x of items){
+    const e=esc(x.s);if(!x.res||x.res==='ok'||!out.includes(e))continue;touched=true;
+    if(x.res==='no')out=out.replace(e,e+' <span class="m-no">[확인되지 않은 출처]</span>');
+    else out=out.replace(e,x.fix?`<span class="m-fix">${esc(x.fix)}</span>`:e+' <span class="m-no">[내용 확인 필요]</span>');
+  }
+  $('#fixed').innerHTML=out;
+  $('#s3').hidden=!items.length;
+  step(items.some(x=>x.res)?3:items.length?2:1);
+}
+function step(n){[1,2,3].forEach(i=>$('#st'+i).classList.toggle('on',i===n))}
+
+$('#go').addEventListener('click',()=>{
+  const v=$('#src').value.trim();if(!v){$('#msg').textContent='AI 답변을 먼저 붙여넣어 주세요.';return}
+  items=extract(v);$('#s2').hidden=false;
+  $('#msg').textContent=items.length?`출처가 필요한 문장 ${items.length}개를 찾았습니다.`:'출처가 필요한 문장을 찾지 못했습니다.';
+  draw();$('#s2').scrollIntoView({behavior:'smooth'});runAuto();
+});
+$('#clear').addEventListener('click',()=>{$('#src').value='';items=[];$('#s2').hidden=$('#s3').hidden=true;$('#msg').textContent='';step(1)});
+$('#list').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){items.splice(+d.dataset.del,1);draw()}});
+$('#list').addEventListener('change',e=>{const r=e.target;if(r.type==='radio'){items[+r.dataset.i].res=r.value;draw()}});
+$('#list').addEventListener('input',e=>{const f=e.target.dataset.fix;if(f!==undefined){items[+f].fix=e.target.value;drawFixed()}});
+$('#addf').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('#addq').value.trim();if(!q)return;const x=mk($('#addt').value,q);items.push(x);$('#addq').value='';draw();
+  if(x.t==='paper'||x.t==='book'){x.auto={k:'wait',text:'데이터베이스에서 찾는 중…'};draw();try{x.auto=await(x.t==='paper'?checkPaper(x):checkBook(x));if(!x.res)x.res=x.auto.k;if(x.auto.fix)x.fix=x.auto.fix}catch{x.auto={k:'err',text:'자동 검색에 실패했습니다.'}}draw()}
+  else{x.auto={k:'manual',text:'통계·뉴스는 아래 검색 버튼으로 직접 확인하세요.'};draw()}
+});
+$('#copy').addEventListener('click',async()=>{
+  const t=$('#fixed').textContent;
+  try{await navigator.clipboard.writeText(t);$('#cmsg').textContent='수정본을 복사했습니다.'}
+  catch{const r=document.createRange();r.selectNodeContents($('#fixed'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('#cmsg').textContent='수정본을 선택했습니다. 복사해서 사용하세요.'}
+});
+}
+</script>
+</body>
+</html>
